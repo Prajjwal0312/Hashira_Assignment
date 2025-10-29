@@ -1,0 +1,128 @@
+import java.util.*;
+
+public class Assignment {
+
+    public static void main(String[] args) {
+
+        Scanner sc = new Scanner(System.in);
+        System.out.println("Enter input:");
+        StringBuilder sb = new StringBuilder();
+
+        while (sc.hasNextLine()) {
+            String line = sc.nextLine();
+            if (line.trim().isEmpty()) break; 
+            sb.append(line.trim());
+        }
+
+        String s = sb.toString();
+
+        int n = extractInt(s, "\"n\":");
+        int k = extractInt(s, "\"k\":");
+
+        Map<Integer, Double> values = new TreeMap<>();
+        String[] parts = s.split("\\},");
+        for (String part : parts) {
+            part = part.trim();
+            if (part.startsWith("\"keys\"")) continue;
+            if (!part.contains("\"base\"")) continue;
+
+            int keyStart = part.indexOf('"');
+            int keyEnd = part.indexOf('"', keyStart + 1);
+            if (keyStart == -1 || keyEnd == -1) continue;
+            String keyStr = part.substring(keyStart + 1, keyEnd);
+            int x = Integer.parseInt(keyStr);
+
+            int base = extractInt(part, "\"base\":");
+            String value = extractString(part, "\"value\":");
+
+
+            double decimal = Long.parseLong(value, base);
+            values.put(x, decimal);
+        }
+
+        System.out.println("\nExtracted values (x, y):");
+        for (Map.Entry<Integer, Double> e : values.entrySet()) {
+            System.out.println("(" + e.getKey() + ", " + e.getValue() + ")");
+        }
+
+        List<Double> xs = new ArrayList<>();
+        List<Double> ys = new ArrayList<>();
+        int count = 0;
+        for (Map.Entry<Integer, Double> e : values.entrySet()) {
+            if (count >= k) break;
+            xs.add((double) e.getKey());
+            ys.add(e.getValue());
+            count++;
+        }
+
+        double[] coeffs = solve(xs, ys, k);
+
+        System.out.println("\nPolynomial Coefficients (a0, a1, ...):");
+        System.out.println(Arrays.toString(coeffs));
+    }
+
+    public static int extractInt(String text, String key) {
+        int idx = text.indexOf(key);
+        if (idx == -1) return 0;
+        idx += key.length();
+        while (idx < text.length() && (text.charAt(idx) == ' ' || text.charAt(idx) == '"' || text.charAt(idx) == ':')) idx++;
+        StringBuilder sb = new StringBuilder();
+        while (idx < text.length() && Character.isDigit(text.charAt(idx))) {
+            sb.append(text.charAt(idx++));
+        }
+        return sb.length() > 0 ? Integer.parseInt(sb.toString()) : 0;
+    }
+
+    public static String extractString(String text, String key) {
+        int idx = text.indexOf(key);
+        if (idx == -1) return "";
+        int start = text.indexOf('"', idx + key.length());
+        if (start == -1) return "";
+        int end = text.indexOf('"', start + 1);
+        if (end == -1) return "";
+        return text.substring(start + 1, end);
+    }
+
+    public static double[] solve(List<Double> x, List<Double> y, int k) {
+        int m = k - 1;
+        double[][] matrix = new double[k][k];
+        double[] rhs = new double[k];
+
+        for (int i = 0; i < k; i++) {
+            double xi = x.get(i);
+            for (int j = 0; j < k; j++) {
+                matrix[i][j] = Math.pow(xi, j);
+            }
+            rhs[i] = y.get(i);
+        }
+        return eliminationSolver(matrix, rhs);
+    }
+
+    public static double[] eliminationSolver(double[][] A, double[] B) {
+        int n = B.length;
+        for (int i = 0; i < n; i++) {
+            int max = i;
+            for (int j = i + 1; j < n; j++) {
+                if (Math.abs(A[j][i]) > Math.abs(A[max][i])) max = j;
+            }
+            double[] temp = A[i]; A[i] = A[max]; A[max] = temp;
+            double t = B[i]; B[i] = B[max]; B[max] = t;
+
+            for (int j = i + 1; j < n; j++) {
+                double factor = A[j][i] / A[i][i];
+                B[j] -= factor * B[i];
+                for (int k = i; k < n; k++) {
+                    A[j][k] -= factor * A[i][k];
+                }
+            }
+        }
+
+        double[] x = new double[n];
+        for (int i = n - 1; i >= 0; i--) {
+            double sum = 0;
+            for (int j = i + 1; j < n; j++) sum += A[i][j] * x[j];
+            x[i] = (B[i] - sum) / A[i][i];
+        }
+        return x;
+    }
+}
